@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AAP Insight</title>
+<meta name="description" content="สรุปข้อมูลบริษัทจากไฟล์ในเครื่อง ไม่ต้องต่อฐานข้อมูล">
+<meta name="theme-color" content="#F5F6F8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101217" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="AAP Insight">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--accent)"/><path d="M8 23V15M14 23V9M20 23v-6M26 23V12" stroke="var(--accent-ink)" stroke-width="3" stroke-linecap="round"/></svg>
+    <div><h1>AAP Insight</h1><p>สรุปข้อมูลบริษัทจากไฟล์ในเครื่อง</p></div>
+  </div>
+  <div class="top__act">
+    <button type="button" class="btn ghost" id="installBtn" hidden>ติดตั้งแอป</button>
+    <button type="button" class="btn primary" id="addBtn"><span aria-hidden="true">＋</span> เพิ่มไฟล์</button>
+  </div>
+  <input type="file" id="fileIn" multiple accept=".json,.xlsx,.csv,.zip" hidden>
+  <input type="file" id="dirIn" webkitdirectory multiple hidden>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="มุมมอง" hidden>
+  <button type="button" role="tab" data-tab="spin" aria-selected="true">วงล้อ</button>
+  <button type="button" role="tab" data-tab="tables" aria-selected="false">ตารางอื่น <span class="cnt" id="tblCnt"></span></button>
+  <button type="button" role="tab" data-tab="files" aria-selected="false">ไฟล์ข้อมูล <span class="cnt" id="fileCnt"></span></button>
+</nav>
+
+<main id="main">
+  <section class="empty" id="empty">
+    <div class="drop" id="drop">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 30V10m0 0-8 8m8-8 8 8M10 30v6a2 2 0 0 0 2 2h24a2 2 0 0 0 2-2v-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <h2>ลากไฟล์หรือโฟลเดอร์มาวางที่นี่</h2>
+      <p>หรือ <button type="button" class="link" data-pick="file">เลือกไฟล์</button> · <button type="button" class="link" data-pick="dir">เลือกทั้งโฟลเดอร์</button></p>
+      <ul class="kinds">
+        <li><b>ไฟล์สำรองวงล้อ</b> .json จากหน้าวงล้อหรือ repo สำรอง</li>
+        <li><b>Excel ผลหมุน</b> .xlsx จาก Google Drive (ดาวน์โหลดทั้งโฟลเดอร์เป็น .zip ได้)</li>
+        <li><b>ตารางอื่น</b> .csv / .xlsx / .json เช่น ข้อมูลสมาชิก ยอดขาย ที่ export จากฐานข้อมูล</li>
+      </ul>
+      <p class="safe"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2 4 4.5v5c0 3.6 2.6 6.9 6 8 3.4-1.1 6-4.4 6-8v-5L10 2Z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>ไฟล์ถูกอ่านในเครื่องนี้เท่านั้น ไม่มีการอัปโหลดไปที่ไหน</p>
+    </div>
+  </section>
+
+  <section id="spinView" class="view" hidden>
+    <div class="slicers" id="slicers"></div>
+    <div class="kpis" id="kpis"></div>
+    <div class="grid">
+      <article class="card wide"><header><h3 id="trendTitle">แนวโน้มรายเดือน</h3><p class="hint">กดแท่งเพื่อดูเดือนนั้น</p><button type="button" class="icon" data-png="trend" title="บันทึกรูปกราฟ" aria-label="บันทึกรูปกราฟ">⤓</button></header><div class="chart"><canvas id="cTrend"></canvas></div></article>
+      <article class="card"><header><h3>แยกตามสาขา</h3><p class="hint">กดเพื่อกรองสาขา</p><button type="button" class="icon" data-png="branch" title="บันทึกรูปกราฟ" aria-label="บันทึกรูปกราฟ">⤓</button></header><div class="chart"><canvas id="cBranch"></canvas></div></article>
+      <article class="card"><header><h3>ผลที่ลูกค้าได้</h3><button type="button" class="icon" data-png="result" title="บันทึกรูปกราฟ" aria-label="บันทึกรูปกราฟ">⤓</button></header><div class="chart"><canvas id="cResult"></canvas></div></article>
+      <article class="card"><header><h3>ของรางวัลที่ออก</h3><button type="button" class="icon" data-png="prize" title="บันทึกรูปกราฟ" aria-label="บันทึกรูปกราฟ">⤓</button></header><div class="chart tall"><canvas id="cPrize"></canvas></div></article>
+      <article class="card"><header><h3>ช่วงเวลาที่หมุน</h3><button type="button" class="icon" data-png="hour" title="บันทึกรูปกราฟ" aria-label="บันทึกรูปกราฟ">⤓</button></header><div class="chart tall"><canvas id="cHour"></canvas></div></article>
+      <article class="card wide"><header><h3>สรุปรายพนักงาน</h3></header><div class="tbl" id="staffTbl"></div></article>
+      <article class="card wide"><header><h3>รายการทั้งหมด</h3><input type="search" id="recQ" placeholder="ค้นหาใบเสร็จ ของรางวัล พนักงาน" aria-label="ค้นหารายการ"></header><div class="tbl" id="recTbl"></div></article>
+    </div>
+  </section>
+
+  <section id="tablesView" class="view" hidden></section>
+  <section id="filesView" class="view" hidden></section>
+</main>
+
+<div class="dropover" id="dropover" hidden><p>วางไฟล์เพื่อเพิ่มข้อมูล</p></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<dialog id="iosDlg" class="dlg">
+  <h2>ติดตั้งบน iPhone / iPad</h2>
+  <ol><li>เปิดหน้านี้ใน <b>Safari</b></li><li>กดปุ่ม <b>แชร์</b> (สี่เหลี่ยมมีลูกศรขึ้น)</li><li>เลือก <b>เพิ่มไปยังหน้าจอโฮม</b></li></ol>
+  <form method="dialog"><button class="btn primary">เข้าใจแล้ว</button></form>
+</dialog>
+
+<script src="vendor/fflate.umd.js"></script>
+<script src="vendor/chart.umd.js"></script>
+<script src="js/xlsx-io.js"></script>
+<script src="js/parse.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
