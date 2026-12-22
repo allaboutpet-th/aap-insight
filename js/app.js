@@ -72,6 +72,30 @@
     return Array.from(dt.files || []);
   }
 
+  /* ---------- member sync: the central list shared with the website's back office (Google Apps Script) ----------
+     Read only. The URL and access code are typed once per device and kept in this browser, never in the code. */
+  const LINK = 'aap-insight-members', MT = 'สมาชิก (ซิงค์)';
+  const EXEC = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/;
+  const CH = { form: 'กรอกแบบฟอร์ม', google: 'Google', line: 'LINE', other: 'อื่น ๆ', test: 'สมาชิกทดลอง' };
+  const WHY = { unauthorized: 'รหัสไม่ถูกต้อง', locked: 'ใส่รหัสผิดหลายครั้ง รอ 10 นาทีแล้วลองใหม่', not_configured: 'ยังไม่ได้ตั้ง MEMBERS_CODE ใน Apps Script' };
+  const link = () => { try { const x = JSON.parse(localStorage.getItem(LINK)); return x && EXEC.test(x.url) && x.code ? x : null; } catch { return null; } };
+  async function syncMembers(c = link(), loud = false) {
+    if (!c) return false;
+    const res = await fetch(c.url, { method: 'POST', body: JSON.stringify({ code: c.code, action: 'list' }), signal: AbortSignal.timeout(30000) })
+      .then(r => r.json()).catch(() => null);
+    if (!res?.ok || !Array.isArray(res.rows)) { if (loud) toast(WHY[res?.error] || 'ซิงค์ไม่ได้ ใช้ข้อมูลล่าสุดที่มีในเครื่อง'); return false; }
+    try { localStorage.setItem(LINK, JSON.stringify(c)); } catch {}
+    const old = state.tables.find(t => t.name === MT);
+    if (old && old.at === res.at) { if (loud) toast('ข้อมูลล่าสุดแล้ว'); return true; }
+    const cols = [['ชื่อ', 'text'], ['เบอร์', 'text'], ['อีเมล', 'text'], ['ช่องทาง', 'text'], ['สมัครเมื่อ', 'date'], ['แต้ม', 'number'], ['LINE', 'text'], ['แต้มบัตร LINE', 'number']].map(([key, type]) => ({ key, type }));
+    const table = { name: MT, at: res.at, cols, rows: res.rows.map(r => ({ 'ชื่อ': r.name || null, 'เบอร์': r.phone || null, 'อีเมล': r.email || null, 'ช่องทาง': CH[r.channel] || r.channel || null,
+      'สมัครเมื่อ': r.joined || null, 'แต้ม': r.points || 0, 'LINE': r.line ? 'ผูกแล้ว' : 'ยังไม่ผูก', 'แต้มบัตร LINE': r.card })) };
+    if (old) state.tables[state.tables.indexOf(old)] = table; else state.tables.push(table);
+    await save(); render();
+    if (loud) toast('ซิงค์สมาชิก ' + fmt(res.rows.length) + ' คนแล้ว');
+    return true;
+  }
+
   /* ---------- wheel dashboard ---------- */
   const F = { from: '', to: '', branches: new Set(), type: 'real', staff: '', src: '' };
   let tab = 'spin', recQ = '', recLimit = 200, staffSort = { k: 'n', d: -1 };
@@ -412,10 +436,11 @@
     v.innerHTML = `<article class="card"><header><h3>ข้อมูลในเครื่องนี้</h3></header>
       <p class="note">วงล้อ ${fmt(state.spin.length)} รายการ (${fmt(state.spin.filter(r => r.real).length)} จริง) · ตาราง ${state.tables.length} ตาราง · อ่านไฟล์แล้ว ${fmt(ok)} ไฟล์${f.length - ok ? ' · อ่านไม่ได้ ' + (f.length - ok) : ''}</p>
       <p class="note">ข้อมูลเก็บไว้ในเบราว์เซอร์ของเครื่องนี้เท่านั้น เปิดแอปครั้งหน้าก็ยังอยู่ ถ้าล้างข้อมูลเบราว์เซอร์หรือเปลี่ยนเครื่องต้องเลือกไฟล์ใหม่ เพิ่มไฟล์ซ้ำได้ ระบบตัดรายการซ้ำให้เอง</p>
-      <div class="row" style="margin-top:12px"><button type="button" class="btn sm" data-pick="file">เพิ่มไฟล์</button><button type="button" class="btn sm" data-pick="dir">เพิ่มทั้งโฟลเดอร์</button>${location.protocol === 'file:' ? '' : '<a class="btn sm" href="aap-insight-offline.html" download>ดาวน์โหลดแอปแบบไฟล์เดียว (สำรอง)</a>'}<button type="button" class="btn sm danger" id="wipe">ล้างข้อมูลทั้งหมด</button></div></article>
+      <div class="row" style="margin-top:12px"><button type="button" class="btn sm" data-pick="file">เพิ่มไฟล์</button><button type="button" class="btn sm" data-pick="dir">เพิ่มทั้งโฟลเดอร์</button><button type="button" class="btn sm" data-sync>ซิงค์สมาชิก</button>${link() ? '<button type="button" class="btn sm ghost" id="unlink">เลิกเชื่อมต่อสมาชิก</button>' : ''}${location.protocol === 'file:' ? '' : '<a class="btn sm" href="aap-insight-offline.html" download>ดาวน์โหลดแอปแบบไฟล์เดียว (สำรอง)</a>'}<button type="button" class="btn sm danger" id="wipe">ล้างข้อมูลทั้งหมด</button></div></article>
       ${state.tables.length ? `<article class="card"><header><h3>ตาราง</h3></header><ul class="files">${state.tables.map((t, i) => `<li><span class="nm">${esc(t.name)}</span><small>${fmt(t.rows.length)} แถว</small><button type="button" class="btn sm ghost danger" data-del="${i}">ลบ</button></li>`).join('')}</ul></article>` : ''}
       <article class="card"><header><h3>ไฟล์ที่อ่าน</h3><p class="hint">ล่าสุดก่อน</p></header>${f.length ? `<ul class="files">${f.slice(0, 300).map(x => `<li><span class="nm" title="${esc(x.name)}">${esc(x.name)}</span>${x.error ? `<span class="err">${esc(x.error)}</span>` : `<small>${esc(x.kind)} · ${fmt(x.count)}</small>`}<small>${esc(when(x.at))}</small></li>`).join('')}</ul>` : '<p class="note">ยังไม่มี</p>'}</article>`;
-    $('#wipe').onclick = async () => { if (!confirm('ล้างข้อมูลทั้งหมดในเครื่องนี้? (ไฟล์ต้นฉบับไม่ถูกลบ)')) return; state = { spin: [], tables: [], files: [] }; await save(); tab = 'spin'; render(); toast('ล้างข้อมูลแล้ว'); };
+    $('#unlink')?.addEventListener('click', async () => { localStorage.removeItem(LINK); state.tables = state.tables.filter(t => t.name !== MT); await save(); render(); toast('เลิกเชื่อมต่อแล้ว'); });
+    $('#wipe').onclick = async () => { if (!confirm('ล้างข้อมูลทั้งหมดในเครื่องนี้? (ไฟล์ต้นฉบับไม่ถูกลบ)')) return; state = { spin: [], tables: [], files: [] }; localStorage.removeItem(LINK); await save(); tab = 'spin'; render(); toast('ล้างข้อมูลแล้ว'); };
     v.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { state.tables.splice(+b.dataset.del, 1); await save(); render(); });
   }
 
@@ -435,6 +460,7 @@
   }
 
   document.addEventListener('click', e => {
+    if (e.target.closest('[data-sync]')) { if (link()) syncMembers(link(), true); else $('#syncDlg').showModal(); return; }
     const p = e.target.closest('[data-pick]');
     if (p) { (p.dataset.pick === 'dir' ? $('#dirIn') : $('#fileIn')).click(); return; }
     const png = e.target.closest('[data-png]');
@@ -476,5 +502,16 @@
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 
-  restore().then(render);
+  $('#syncForm').onsubmit = async e => {
+    e.preventDefault();
+    const c = { url: $('#syncUrl').value.trim(), code: $('#syncCode').value };
+    if (!EXEC.test(c.url)) return $('#syncE').textContent = 'URL ต้องเป็น https://script.google.com/macros/s/…/exec';
+    $('#syncE').textContent = 'กำลังเชื่อมต่อ…';
+    if (await syncMembers(c, true)) { $('#syncE').textContent = ''; $('#syncCode').value = ''; $('#syncDlg').close(); tab = 'tables'; render(); }
+    else $('#syncE').textContent = 'เชื่อมต่อไม่ได้ ตรวจ URL และรหัส';
+  };
+  $('#syncCancel').onclick = () => $('#syncDlg').close();
+  setInterval(() => { if (!document.hidden) syncMembers(); }, 60000);
+
+  restore().then(() => { render(); syncMembers(); });
 })();

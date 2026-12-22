@@ -41,6 +41,7 @@
       <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 30V10m0 0-8 8m8-8 8 8M10 30v6a2 2 0 0 0 2 2h24a2 2 0 0 0 2-2v-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <h2>ลากไฟล์หรือโฟลเดอร์มาวางที่นี่</h2>
       <p>หรือ <button type="button" class="link" data-pick="file">เลือกไฟล์</button> · <button type="button" class="link" data-pick="dir">เลือกทั้งโฟลเดอร์</button></p>
+      <p><button type="button" class="btn" data-sync>ซิงค์รายชื่อสมาชิก</button></p>
       <ul class="kinds">
         <li><b>ไฟล์สำรองวงล้อ</b> .json จากหน้าวงล้อหรือ repo สำรอง</li>
         <li><b>Excel ผลหมุน</b> .xlsx จาก Google Drive (ดาวน์โหลดทั้งโฟลเดอร์เป็น .zip ได้)</li>
@@ -74,6 +75,17 @@
   <h2>ติดตั้งบน iPhone / iPad</h2>
   <ol><li>เปิดหน้านี้ใน <b>Safari</b></li><li>กดปุ่ม <b>แชร์</b> (สี่เหลี่ยมมีลูกศรขึ้น)</li><li>เลือก <b>เพิ่มไปยังหน้าจอโฮม</b></li></ol>
   <form method="dialog"><button class="btn primary">เข้าใจแล้ว</button></form>
+</dialog>
+
+<dialog id="syncDlg" class="dlg">
+  <h2>ซิงค์รายชื่อสมาชิก</h2>
+  <p class="note">ใส่ครั้งเดียวต่อเครื่อง ใช้ URL และรหัสชุดเดียวกับหลังบ้านเว็บ</p>
+  <form id="syncForm">
+    <input id="syncUrl" type="url" required autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec" aria-label="URL ของ Apps Script">
+    <input id="syncCode" type="password" required autocomplete="off" placeholder="รหัสข้อมูลกลาง" aria-label="รหัสข้อมูลกลาง">
+    <p class="note" id="syncE" role="alert"></p>
+    <div class="row"><button class="btn primary">เชื่อมต่อ</button><button type="button" class="btn" id="syncCancel">ยกเลิก</button></div>
+  </form>
 </dialog>
 
 <script src="vendor/fflate.umd.js"></script>
