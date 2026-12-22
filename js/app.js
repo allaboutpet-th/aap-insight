@@ -511,7 +511,7 @@
     else $('#syncE').textContent = 'เชื่อมต่อไม่ได้ ตรวจ URL และรหัส';
   };
   $('#syncCancel').onclick = () => $('#syncDlg').close();
-  setInterval(() => { if (!document.hidden) syncMembers(); }, 60000);
+  setInterval(() => { if (!document.hidden) syncMembers(); }, 15000);
 
   restore().then(() => { render(); syncMembers(); });
 })();
